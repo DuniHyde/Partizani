@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>თბილისი — Chapter I</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700;800&display=swap');
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17211e;color:white;font-family:'Noto Sans Georgian',sans-serif;touch-action:none}
+canvas{display:block}
+#game{position:absolute;inset:0;background:#35443d}
+#hud{position:absolute;inset:0;pointer-events:none}
+.panel{background:#111c1bef;border:1px solid #65796c;border-radius:11px;padding:9px 12px;box-shadow:0 3px 12px #0008}
+#stats{position:absolute;top:12px;left:12px;font-size:12px;line-height:1.8}
+#stats b{color:#f0d078}
+#mission{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(370px,42vw);text-align:center;font-size:11px}
+#missionText{margin-top:5px}
+#chapterClock{opacity:.7;margin-top:5px}
+#radar{position:absolute;right:14px;top:12px;width:155px;height:155px;border:4px solid #d6d7c8;border-radius:50%;overflow:hidden;background:#26352e;pointer-events:auto;box-shadow:0 4px 18px #000b}
+#radar canvas{width:100%;height:100%}
+#radarHint{position:absolute;right:18px;top:174px;font-size:10px;text-shadow:0 2px 4px black}
+#bottom{position:absolute;bottom:15px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:end}
+#stick{width:110px;height:110px;border:2px solid #89978a;border-radius:50%;background:#111b1acc;pointer-events:auto;position:relative}
+#nub{position:absolute;left:32px;top:32px;width:42px;height:42px;border-radius:50%;background:#d5d8c4;border:3px solid #68766c}
+.controls{display:flex;gap:8px;pointer-events:auto}
+.ctrl{width:57px;height:57px;border-radius:50%;background:#202c30ed;border:2px solid #aab5a8;color:white;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;user-select:none}
+#equipment{position:absolute;right:14px;bottom:155px;pointer-events:auto}
+button{font-family:inherit;cursor:pointer}
+.small{padding:10px 12px;background:#202c30;border:1px solid #aab5a8;border-radius:9px;color:white;font-size:11px}
+#toast{position:absolute;top:195px;left:50%;transform:translateX(-50%);display:none;background:#101918ed;border-radius:9px;padding:10px 14px;font-size:12px;max-width:90vw;text-align:center}
+#mapOverlay,#dialogOverlay{display:none;position:fixed;inset:0;z-index:10;background:#101817f5;align-items:center;justify-content:center;padding:10px}
+#mapWindow{width:min(950px,97vw);height:min(820px,96vh);display:flex;flex-direction:column;background:#1a2926;border:2px solid #849486;border-radius:14px;overflow:hidden}
+#mapHeader{padding:12px;display:flex;justify-content:space-between;background:#273936}
+#fullMap{flex:1;width:100%;min-height:0}
+#mapFooter{font-size:11px;padding:10px;color:#dce4d8}
+#closeMap{background:#a64d42;border:0;border-radius:8px;color:white;padding:8px 12px}
+#dialogBox{width:min(480px,94vw);max-height:88vh;overflow-y:auto;background:#202d2e;border:2px solid #9ca88e;border-radius:15px;padding:20px;text-align:center}
+#dialogBox h3{color:#f0d078;margin-top:0}
+#dialogBox p{font-size:13px;line-height:1.9;white-space:pre-line}
+#dialogBox button{margin:5px;padding:11px 14px;border:0;border-radius:8px;background:#d4bd70;color:#18201d;font-weight:bold}
+#dialogChoices{display:flex;flex-wrap:wrap;justify-content:center}
+@media(max-width:600px){
+#radar{width:125px;height:125px}
+#radarHint{top:141px}
+#mission{top:145px;left:12px;transform:none;width:190px}
+#stats{font-size:10px}
+.ctrl{width:50px;height:50px}
+#stick{width:100px;height:100px}
+#nub{left:28px;top:28px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div id="stats" class="panel">
+ ❤️ სიცოცხლე: <b id="health">100</b><br>
+ ⭐ ძებნა: <b id="wanted">0</b><br>
+ 💵 ფული: <b id="money">150</b> ₾<br>
+ 🎒 ნივთი: <b>🔪 დანა</b>
+ </div>
+
+ <div id="mission" class="panel">
+ <b>თავი I — უცნობი დილა</b>
+ <div id="missionText">ქალაქის დათვალიერება</div>
+ <div id="chapterClock">მისიები: 0/10 · ქვესტები: 0/7</div>
+ </div>
+
+ <div id="radar">
+ <canvas id="radarCanvas" width="400" height="400"></canvas>
+ </div>
+
+ <div id="radarHint">დააჭირე სრული რუკისთვის</div>
+ <div id="toast"></div>
+
+ <div id="equipment">
+ <button class="small" id="equipBtn">🎒 დავალებები</button>
+ </div>
+
+ <div id="bottom">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="controls">
+ <div class="ctrl" id="runBtn">სირბილი</div>
+ <div class="ctrl" id="actionBtn">მოქმედება</div>
+ <div class="ctrl" id="knifeBtn">🔪 დანა</div>
+ </div>
+ </div>
+</div>
+
+<div id="mapOverlay">
+ <div id="mapWindow">
+ <div id="mapHeader">
+ <b>🗺️ თბილისის რუკა</b>
+ <button id="closeMap">დახურვა ✕</button>
+ </div>
+ <canvas id="fullMap"></canvas>
+ <div id="mapFooter">🏠 სახლი · 🔵 მოთამაშე · 🟡 მისია · 🟣 NPC · ☕ კაფე · 👕 მაღაზია</div>
+ </div>
+</div>
+
+<div id="dialogOverlay">
+ <div id="dialogBox">
+ <h3 id="dialogTitle"></h3>
+ <p id="dialogText"></p>
+ <div id="dialogChoices"></div>
+ </div>
+</div>
+
+<script>
+const game=document.getElementById('game');
+const ctx=game.getContext('2d');
+const radar=document.getElementById('radarCanvas');
+const rctx=radar.getContext('2d');
+const fullMap=document.getElementById('fullMap');
+const mctx=fullMap.getContext('2d');
+
+let W=innerWidth,H=innerHeight;
+
+function resize(){
+ W=innerWidth;H=innerHeight;
+ game.width=W*devicePixelRatio;
+ game.height=H*devicePixelRatio;
+ game.style.width=W+'px';
+ game.style.height=H+'px';
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+resize();
+addEventListener('resize',resize);
+
+const CELL=420,ROAD=126,MAPW=2520,MAPH=2520;
+
+// სახლი და სპავნი შენობის გარეთ, ტროტუარზე.
+const home={x:250,y:139};
+const player={x:280,y:139,dir:0,health:100,wanted:0,money:150};
+
+let camera={x:0,y:0};
+let joy={x:0,y:0};
+let keys={};
+let running=false,knife=false;
+let buildings=[],parks=[],cars=[],people=[],signals=[],shops=[];
+let clock=0;
+let playSeconds=0;
+let missionIndex=0;
+let chapterStarted=false;
+let chapterFinished=false;
+let activeQuest=null;
+let target={x:550,y:139};
+let targetKind='main';
+
+function rand(a,b){return a+Math.random()*(b-a)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+const npcList=[
+ {id:'nika',name:'ნიკა',role:'მეგობარი',x:550,y:139,color:'#4d91b7',
+ lines:[
+ 'ოო, მოხვედი? უკვე ვფიქრობდი, დღეს აღარ გამოჩნდებოდი.',
+ 'დიდი ხანია არ გვისაუბრია. უბანში ბევრი რამ შეიცვალა.',
+ 'გუშინ უცნაური ამბავი მოხდა. რამდენიმე ადამიანი ერთმანეთს ეჩხუბა, მაგრამ არავინ იცის, რეალურად რა მოხდა.',
+ 'არ მინდა ჭორებს აჰყვე. ჯერ ყველას მოუსმინე.',
+ 'მარიამი ბიბლიოთეკაშია. მას ყოველთვის ახსოვს დეტალები.',
+ 'მიდი, დაელაპარაკე. საღამოს ისევ შევხვდებით.'
+ ]},
+ {id:'mariam',name:'მარიამი',role:'ბიბლიოთეკარი',x:950,y:139,color:'#a77ab0',
+ lines:[
+ 'გამარჯობა. ნიკამ გამოგგზავნა?',
+ 'დილიდან ერთი ძველი კონვერტის ძებნაში ვარ.',
+ 'ეს წერილი რამდენიმე წლის წინანდელია. მასში მნიშვნელოვანი ინფორმაციაა.',
+ 'ვფიქრობ, ფოსტასთან დამრჩა.',
+ 'თუ იპოვი, ძალიან დამეხმარები.',
+ 'იცი, ზოგჯერ ერთი პატარა წერილი იმაზე მეტს ამბობს, ვიდრე ასი ადამიანის ჭორი.'
+ ]},
+ {id:'giorgi',name:'ბატონი გიორგი',role:'მეზობელი',x:1350,y:139,color:'#b78b5d',
+ lines:[
+ 'გამარჯობა, შვილო. დიდი ხანია ამ უბანში არ მინახიხარ.',
+ 'ყველაფერი კარგად გაქვს?',
+ 'დღეს ცოტა ცუდად ვარ. აფთიაქში უნდა წავსულიყავი, მაგრამ ფეხი მაწუხებს.',
+ 'თუ დრო გაქვს, წამლის მოტანაში დამეხმარე.',
+ 'ჩვენს უბანში ყოველთვის ერთმანეთს ვეხმარებოდით.'
+ ]},
+ {id:'nika2',name:'ნიკა',role:'მეგობარი',x:1750,y:139,color:'#4d91b7',
+ lines:[
+ 'აბა, რა გაიგე?',
+ 'მარიამს ძველი წერილი დაკარგვია. მგონი ეს ამბავი შემთხვევითი არ არის.',
+ 'მოდი, ნელა მივყვეთ ყველაფერს.',
+ 'საღამოს ძველ მოედანზე შევხვდეთ. მანამდე კიდევ რამდენიმე ადამიანს გაესაუბრე.'
+ ]},
+ {id:'tako',name:'თაკო',role:'მეზობელი',x:2150,y:139,color:'#c77d87',
+ lines:[
+ 'გამარჯობა! დღეს უბნის პატარა ღონისძიებას ვაწყობთ.',
+ 'გვინდა, რომ მეზობლებმა ერთმანეთი უკეთ გაიცნონ.',
+ 'მაგრამ რამდენიმე ნივთი და აფიშა გვაკლია.',
+ 'თუ დაგვეხმარები, ძალიან გამიხარდება.',
+ 'ასეთი პატარა საქმეები საბოლოოდ დიდ ცვლილებას ქმნის.'
+ ]},
+ {id:'dato',name:'დათო',role:'ფოტოგრაფი',x:139,y:550,color:'#8da36c',
+ lines:[
+ 'გამარჯობა. ფოტოებს ვიღებდი და ერთი ძველი სურათი დავკარგე.',
+ 'ეს ფოტო ჩემთვის ძალიან მნიშვნელოვანია.',
+ 'იქ რამდენიმე ადამიანი ჩანს, რომლებიც ამ უბნის ისტორიას უკავშირდებიან.',
+ 'პარკის ბილიკთან უნდა დამვარდნოდა.',
+ 'თუ იპოვი, მარიამთან მიიტანე. ის ამ ადამიანებს იცნობს.'
+ ]},
+ {id:'guard',name:'დაცვის თანამშრომელი',role:'დაცვა',x:139,y:950,color:'#8499aa',
+ lines:[
+ 'გამარჯობა. გასაღებები დამეკარგა.',
+ 'უკვე ნახევარი საათია ვეძებ.',
+ 'თუ სადმე ნახავ, ძალიან დამეხმარები.'
+ ]},
+ {id:'cafe',name:'კაფის მეპატრონე',role:'კაფე',x:139,y:1350,color:'#c28c57',
+ lines:[
+ 'მობრძანდი! ყავა ახლახან მოვამზადეთ.',
+ 'ნიკა ხშირად მოდის აქ.',
+ 'თუ გინდა, ერთი ყავა წაიღე და მეგობარს მიუტანე.'
+ ]},
+ {id:'post',name:'ფოსტის თანამშრომელი',role:'ფოსტა',x:139,y:1750,color:'#d1bd8c',
+ lines:[
+ 'გამარჯობა. ერთი კონვერტი ვიპოვე დახლთან.',
+ 'ალბათ ვიღაცას დარჩა.',
+ 'აიღე და მარიამს მიუტანე.'
+ ]},
+ {id:'pharmacy',name:'ფარმაცევტი',role:'აფთიაქი',x:139,y:2150,color:'#76ad9a',
+ lines:[
+ 'გამარჯობა. ბატონი გიორგის წამალი მზად არის.',
+ 'შეგიძლია წაიღო.',
+ 'გზაში ფრთხილად იყავი.'
+ ]},
+ {id:'workshop',name:'ხელოსანი',role:'სახელოსნო',x:2300,y:550,color:'#a98c69',
+ lines:[
+ 'ხელსაწყოების ყუთი დამეკარგა.',
+ 'უკანა ეზოში უნდა ყოფილიყო.',
+ 'თუ იპოვი, დამიბრუნე და გასამრჯელოს მოგცემ.'
+ ]},
+ {id:'group',name:'უბნის მცხოვრებლები',role:'მეზობლები',x:2300,y:950,color:'#d2b66d',
+ lines:[
+ 'მიხარია, რომ მოხვედი!',
+ 'დღეს ყველამ თავისი პატარა წვლილი შეიტანა.',
+ 'ერთმა წერილი იპოვა, მეორემ მეზობელს დაეხმარა.',
+ 'ასეთი უბანი უფრო ძლიერი და მეგობრული ხდება.',
+ 'მადლობა, რომ ჩვენთან ერთად იყავი.'
+ ]}
+];
+
+const missions=[
+ {name:'პირველი შეხვედრა',desc:'იპოვე ნიკა და გაესაუბრე.',npc:'nika'},
+ {name:'დაკარგული წერილი',desc:'იპოვე მარიამი და გაიგე წერილის ამბავი.',npc:'mariam'},
+ {name:'მეზობლის დახმარება',desc:'შეხვდი ბატონ გიორგის.',npc:'giorgi'},
+ {name:'ძველი ნაცნობი',desc:'კვლავ შეხვდი ნიკას.',npc:'nika2'},
+ {name:'უბნის ღონისძიება',desc:'გაესაუბრე თაკოს.',npc:'tako'},
+ {name:'ძველი ფოტო',desc:'იპოვე დათო და მოუსმინე მის ისტორიას.',npc:'dato'},
+ {name:'დაკარგული გასაღებები',desc:'დაეხმარე დაცვის თანამშრომელს.',npc:'guard'},
+ {name:'კაფის ამბავი',desc:'ეწვიე კაფის მეპატრონეს.',npc:'cafe'},
+ {name:'ყველას შეკრება',desc:'შეხვდი უბნის მცხოვრებლებს.',npc:'group'},
+ {name:'სახლში დაბრუნება',desc:'დაბრუნდი სახლში.',npc:'home'}
+];
+
+const sideQuests=[
+ {id:'coffee',title:'ერთი ყავა, ორი მეგობარი',npc:'cafe',reward:35,done:false,
+ desc:'იყიდე ყავა და მიუტანე ნიკას.'},
+ {id:'letter',title:'დაკარგული კონვერტი',npc:'post',reward:55,done:false,
+ desc:'აიღე წერილი ფოსტაში და მიიტანე მარიამთან.'},
+ {id:'medicine',title:'დახმარება მეზობელს',npc:'pharmacy',reward:60,done:false,
+ desc:'აიღე წამალი და მიუტანე ბატონ გიორგის.'},
+ {id:'tools',title:'ხელოსნის ხელსაწყოები',npc:'workshop',reward:50,done:false,
+ desc:'იპოვე ხელსაწყოები და დააბრუნე სახელოსნოში.'},
+ {id:'poster',title:'აფიშების დარიგება',npc:'tako',reward:45,done:false,
+ desc:'გააკარი სამი აფიშა უბნის სხვადასხვა ადგილას.'},
+ {id:'photo',title:'ძველი ფოტოს საიდუმლო',npc:'dato',reward:70,done:false,
+ desc:'იპოვე ფოტო და მიიტანე დათოსთან.'},
+ {id:'keys',title:'დაკარგული გასაღები',npc:'guard',reward:40,done:false,
+ desc:'იპოვე გასაღები და დაუბრუნე დაცვის თანამშრომელს.'}
+];
+
+let inventory={
+ coffee:false,letter:false,medicine:false,tools:false,
+ photo:false,keys:false,posters:0
+};
+
+let posterPoints=[
+ {x:1250,y:139},
+ {x:1700,y:139},
+ {x:2100,y:139}
+];
+
+let posterIndex=0;
+
+function getNPC(id){
+ return npcList.find(n=>n.id===id);
+}
+
+function updateMission(){
+ if(chapterFinished)return;
+ let m=missions[missionIndex];
+ if(m.npc==='home'){
+  target={x:home.x,y:home.y};
+ }else{
+  let n=getNPC(m.npc);
+  target={x:n.x,y:n.y};
+ }
+ targetKind='main';
+ document.getElementById('missionText').textContent=m.name+' — '+m.desc;
+}
+
+function makeCity(){
+ buildings=[];parks=[];cars=[];people=[];signals=[];shops=[];
+
+ const types=[
+ {icon:'☕',name:'კაფე',color:'#a77b56'},
+ {icon:'👕',name:'ტანსაცმელი',color:'#7c789e'},
+ {icon:'🍺',name:'ბარი',color:'#9b7551'},
+ {icon:'💊',name:'აფთიაქი',color:'#699a87'},
+ {icon:'🛒',name:'მაღაზია',color:'#9a926c'},
+ {icon:'📚',name:'ბიბლიოთეკა',color:'#887c6b'},
+ {icon:'🏥',name:'კლინიკა',color:'#8a9d9b'},
+ {icon:'🎮',name:'თამაშების მაღაზია',color:'#777f9c'}
+ ];
+
+ for(let bx=0;bx<MAPW;bx+=CELL){
+  for(let by=0;by<MAPH;by+=CELL){
+   const left=bx+ROAD+22;
+   const top=by+ROAD+22;
+   const width=CELL-ROAD-44;
+   const height=CELL-ROAD-44;
+
+   if(Math.random()<.18){
+    let p={x:left,y:top,w:width,h:height,trees:[]};
+    for(let i=0;i<13;i++)
+     p.trees.push({x:rand(12,width-12),y:rand(12,height-12),r:rand(7,12)});
+    parks.push(p);
+    continue;
+   }
+
+   let positions=[
+    [left,top,width*.47,height*.47],
+    [left+width*.53,top,width*.47,height*.47],
+    [left,top+height*.53,width*.47,height*.47],
+    [left+width*.53,top+height*.53,width*.47,height*.47]
+   ];
+
+   positions.forEach(q=>{
+    let type=types[Math.floor(rand(0,types.length))];
+    let b={
+     x:q[0]+5,y:q[1]+5,w:q[2]-10,h:q[3]-10,
+     color:type.color,icon:type.icon,name:type.name,
+     roof:['#8e8173','#9d9583','#77766f','#a18b79'][Math.floor(rand(0,4))],
+     roofUnits:Array.from({length:2},()=>({x:rand(12,q[2]-28),y:rand(12,q[3]-28)}))
+    };
+    buildings.push(b);
+    shops.push({x:b.x+b.w/2,y:b.y+b.h/2,icon:b.icon,name:b.name});
+   });
+  }
+ }
+
+ for(let i=0;i<38;i++){
+  let horizontal=Math.random()<.5;
+  let ri=Math.floor(rand(0,6));
+  let road=ri*CELL+ROAD/2;
+  cars.push({
+   x:horizontal?rand(0,MAPW):road,
+   y:horizontal?road:rand(0,MAPH),
+   horizontal,dir:Math.random()<.5?1:-1,
+   speed:rand(32,60),
+   color:['#b94d42','#d1b45e','#6484a0','#ddd4bd','#343b43'][Math.floor(rand(0,5))]
+  });
+ }
+
+ for(let i=0;i<105;i++){
+  let horizontal=Math.random()<.5;
+  let ri=Math.floor(rand(0,6));
+  let road=ri*CELL+ROAD;
+  let side=Math.random()<.5?1:-1;
+  people.push({
+   x:horizontal?rand(0,MAPW):road+side*12,
+   y:horizontal?road+side*12:rand(0,MAPH),
+   horizontal,dir:Math.random()<.5?1:-1,
+   speed:rand(13,25),
+   color:['#d5aa81','#7290a0','#bd7772','#d0c9a1','#9eaf8c'][Math.floor(rand(0,5))]
+  });
+ }
+
+ for(let x=0;x<MAPW;x+=CELL)
+  for(let y=0;y<MAPH;y+=CELL)
+   signals.push({x:x+ROAD/2,y:y+ROAD/2,phase:rand(0,8)});
+}
+makeCity();
+
+function collides(x,y,r=10){
+ if(x<r||y<r||x>MAPW-r||y>MAPH-r)return true;
+ for(let b of buildings){
+  let cx=clamp(x,b.x,b.x+b.w);
+  let cy=clamp(y,b.y,b.y+b.h);
+  if(Math.hypot(x-cx,y-cy)<r+3)return true;
+ }
+ for(let p of parks)
+  for(let t of p.trees)
+   if(Math.hypot(x-(p.x+t.x),y-(p.y+t.y))<r+t.r*.7)return true;
+ return false;
+}
+
+function movePlayer(dx,dy){
+ if(!collides(player.x+dx,player.y))player.x+=dx;
+ if(!collides(player.x,player.y+dy))player.y+=dy;
+}
+
+function roadIsGreen(car){
+ let near=null,dist=99999;
+ for(let s of signals){
+  let d=Math.hypot(car.x-s.x,car.y-s.y);
+  if(d<dist){dist=d;near=s}
+ }
+ if(!near||dist>105)return true;
+ let green=((clock+near.phase)%8)<4;
+ return car.horizontal?green:!green;
+}
+
+function drawGround(){
+ ctx.fillStyle='#52634c';
+ ctx.fillRect(0,0,MAPW,MAPH);
+
+ for(let x=0;x<MAPW;x+=CELL){
+  ctx.fillStyle='#8a887d';ctx.fillRect(x,0,ROAD,MAPH);
+  ctx.fillStyle='#373c3d';ctx.fillRect(x+20,0,ROAD-40,MAPH);
+  ctx.fillStyle='#b4aa83';ctx.fillRect(x+ROAD,0,13,MAPH);
+ }
+
+ for(let y=0;y<MAPH;y+=CELL){
+  ctx.fillStyle='#8a887d';ctx.fillRect(0,y,MAPW,ROAD);
+  ctx.fillStyle='#373c3d';ctx.fillRect(0,y+20,MAPW,ROAD-40);
+  ctx.fillStyle='#b4aa83';ctx.fillRect(0,y+ROAD,MAPW,13);
+ }
+
+ ctx.strokeStyle='#c6b879';
+ ctx.lineWidth=2;
+ ctx.setLineDash([18,18]);
+ for(let x=0;x<MAPW;x+=CELL){
+  ctx.beginPath();ctx.moveTo(x+ROAD/2,0);ctx.lineTo(x+ROAD/2,MAPH);ctx.stroke();
+ }
+ for(let y=0;y<MAPH;y+=CELL){
+  ctx.beginPath();ctx.moveTo(0,y+ROAD/2);ctx.lineTo(MAPW,y+ROAD/2);ctx.stroke();
+ }
+ ctx.setLineDash([]);
+}
+
+function drawCrossings(){
+ for(let x=0;x<MAPW;x+=CELL)
+  for(let y=0;y<MAPH;y+=CELL){
+   let cx=x+ROAD/2,cy=y+ROAD/2;
+   ctx.fillStyle='#e1e1d4';
+   for(let i=-4;i<=4;i++){
+    ctx.fillRect(cx+i*10-3,y+5,6,15);
+    ctx.fillRect(cx+i*10-3,y+ROAD-20,6,15);
+    ctx.fillRect(x+5,cy+i*10-3,15,6);
+    ctx.fillRect(x+ROAD-20,cy+i*10-3,15,6);
+   }
+  }
+}
+
+function drawParks(){
+ for(let p of parks){
+  ctx.fillStyle='#5c784d';ctx.fillRect(p.x,p.y,p.w,p.h);
+  ctx.strokeStyle='#b2a27c';ctx.lineWidth=7;
+  ctx.beginPath();
+  ctx.moveTo(p.x+p.w/2,p.y);
+  ctx.lineTo(p.x+p.w/2,p.y+p.h);
+  ctx.stroke();
+
+  for(let t of p.trees){
+   ctx.fillStyle='#263e2b';
+   ctx.beginPath();ctx.arc(p.x+t.x+3,p.y+t.y+4,t.r+2,0,7);ctx.fill();
+   ctx.fillStyle='#6d9252';
+   ctx.beginPath();ctx.arc(p.x+t.x,p.y+t.y,t.r,0,7);ctx.fill();
+  }
+ }
+}
+
+function drawBuildings(){
+ for(let b of buildings){
+  ctx.fillStyle='#18201e';ctx.fillRect(b.x+7,b.y+8,b.w,b.h);
+  ctx.fillStyle=b.color;ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.fillStyle=b.roof;ctx.fillRect(b.x+5,b.y+5,b.w-10,b.h-10);
+  ctx.fillStyle='#55534c';
+  for(let u of b.roofUnits)ctx.fillRect(b.x+u.x,b.y+u.y,17,11);
+  ctx.fillStyle='#d2c5a6';ctx.fillRect(b.x,b.y,b.w,4);
+  ctx.strokeStyle='#d0c2a0';ctx.lineWidth=2;
+  ctx.strokeRect(b.x+2,b.y+2,b.w-4,b.h-4);
+ }
+}
+
+function drawCars(){
+ for(let c of cars){
+  ctx.save();
+  ctx.translate(c.x,c.y);
+  ctx.rotate(c.horizontal?0:Math.PI/2);
+  ctx.fillStyle='#151a1b';ctx.fillRect(-19,-11,40,23);
+  ctx.fillStyle=c.color;ctx.fillRect(-18,-9,36,18);
+  ctx.fillStyle='#829da1';ctx.fillRect(-8,-7,15,14);
+  ctx.fillStyle='#f4dc9d';ctx.fillRect(14,-6,4,4);ctx.fillRect(14,3,4,4);
+  ctx.restore();
+ }
+}
+
+function drawPeople(){
+ for(let p of people){
+  ctx.fillStyle='#151817';
+  ctx.beginPath();ctx.arc(p.x+2,p.y+3,6,0,7);ctx.fill();
+  ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(p.x,p.y,6,0,7);ctx.fill();
+  ctx.fillStyle='#d8b28e';
+  ctx.beginPath();ctx.arc(p.x,p.y-7,4,0,7);ctx.fill();
+ }
+}
+
+function drawNPCs(){
+ for(let n of npcList){
+  ctx.fillStyle='#151817';
+  ctx.beginPath();ctx.arc(n.x+2,n.y+4,9,0,7);ctx.fill();
+
+  ctx.fillStyle=n.color;
+  ctx.beginPath();ctx.arc(n.x,n.y,8,0,7);ctx.fill();
+
+  ctx.fillStyle='#e7c6a3';
+  ctx.beginPath();ctx.arc(n.x,n.y-10,6,0,7);ctx.fill();
+
+  ctx.font='11px sans-serif';
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff';
+  ctx.fillText(n.name,n.x,n.y-24);
+
+  if(Math.hypot(player.x-n.x,player.y-n.y)<100){
+   ctx.fillStyle='#f4d05f';
+   ctx.fillText('E — საუბარი',n.x,n.y-38);
+  }
+ }
+}
+
+function drawPlayer(){
+ ctx.save();
+ ctx.translate(player.x,player.y);
+ ctx.rotate(player.dir);
+ ctx.fillStyle='#111';
+ ctx.beginPath();ctx.ellipse(0,4,9,12,0,0,7);ctx.fill();
+ ctx.fillStyle='#477b9b';ctx.fillRect(-7,-2,14,14);
+ ctx.fillStyle='#d9b38e';
+ ctx.beginPath();ctx.arc(0,-7,6,0,7);ctx.fill();
+ if(knife){
+  ctx.strokeStyle='#eee';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(17,-5);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function drawMissionWorld(){
+ ctx.strokeStyle='#f4d05f';
+ ctx.lineWidth=3;
+ ctx.setLineDash([8,7]);
+ ctx.beginPath();
+ ctx.arc(target.x,target.y,24,0,7);
+ ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.fillStyle='#f4d05f';
+ ctx.beginPath();ctx.arc(target.x,target.y,6,0,7);ctx.fill();
+}
+
+function drawWorld(){
+ ctx.clearRect(0,0,W,H);
+ ctx.save();
+ ctx.translate(-camera.x,-camera.y);
+ drawGround();
+ drawCrossings();
+ drawParks();
+ drawBuildings();
+ drawMissionWorld();
+ drawCars();
+ drawPeople();
+ drawNPCs();
+ ctx.font='25px sans-serif';
+ ctx.fillText('🏠',home.x-12,home.y-12);
+ drawPlayer();
+ ctx.restore();
+}
+
+// რუკა
+function mapBase(c,w,h){
+ c.fillStyle='#52634c';c.fillRect(0,0,w,h);
+ let sx=w/MAPW,sy=h/MAPH;
+ c.save();c.scale(sx,sy);
+ c.fillStyle='#373c3d';
+ for(let x=0;x<MAPW;x+=CELL)c.fillRect(x+20,0,ROAD-40,MAPH);
+ for(let y=0;y<MAPH;y+=CELL)c.fillRect(0,y+20,MAPW,ROAD-40);
+ c.fillStyle='#5c784d';
+ for(let p of parks)c.fillRect(p.x,p.y,p.w,p.h);
+ for(let b of buildings){
+  c.fillStyle=b.color;c.fillRect(b.x,b.y,b.w,b.h);
+ }
+ c.font='30px sans-serif';
+ c.textAlign='center';c.textBaseline='middle';
+ for(let s of shops)c.fillText(s.icon,s.x,s.y);
+ for(let n of npcList){
+  c.fillStyle='#b88be0';
+  c.beginPath();c.arc(n.x,n.y,15,0,7);c.fill();
+ }
+ c.font='45px sans-serif';
+ c.fillText('🏠',home.x,home.y);
+
+ c.strokeStyle='#f4d05f';c.lineWidth=5;c.setLineDash([18,12]);
+ c.beginPath();c.moveTo(player.x,player.y);c.lineTo(target.x,target.y);c.stroke();
+ c.setLineDash([]);
+
+ c.fillStyle='#f4d05f';
+ c.beginPath();c.arc(target.x,target.y,22,0,7);c.fill();
+
+ c.save();
+ c.translate(player.x,player.y);c.rotate(player.dir);
+ c.fillStyle='#51d7ff';
+ c.beginPath();c.moveTo(0,-25);c.lineTo(-16,17);c.lineTo(0,9);c.lineTo(16,17);c.closePath();c.fill();
+ c.restore();
+ c.restore();
+}
+
+function drawMini(){
+ rctx.clearRect(0,0,400,400);
+ mapBase(rctx,400,400);
+}
+
+let mapBounds={x:0,y:0,s:1};
+
+function drawFullMap(){
+ let rect=fullMap.getBoundingClientRect();
+ fullMap.width=rect.width*devicePixelRatio;
+ fullMap.height=rect.height*devicePixelRatio;
+ mctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ let w=rect.width,h=rect.height;
+ mctx.fillStyle='#26332e';mctx.fillRect(0,0,w,h);
+ let s=Math.min((w-24)/MAPW,(h-24)/MAPH);
+ let ox=(w-MAPW*s)/2,oy=(h-MAPH*s)/2;
+ mapBounds={x:ox,y:oy,s};
+ mctx.save();
+ mctx.translate(ox,oy);mctx.scale(s,s);
+ mapBase(mctx,MAPW,MAPH);
+ mctx.restore();
+}
+
+document.getElementById('radar').onclick=()=>{
+ document.getElementById('mapOverlay').style.display='flex';
+ setTimeout(drawFullMap,50);
+};
+
+document.getElementById('closeMap').onclick=()=>{
+ document.getElementById('mapOverlay').style.display='none';
+};
+
+fullMap.addEventListener('click',e=>{
+ const r=fullMap.getBoundingClientRect(),b=mapBounds;
+ let x=(e.clientX-r.left-b.x)/b.s;
+ let y=(e.clientY-r.top-b.y)/b.s;
+ if(x>=0&&y>=0&&x<MAPW&&y<MAPH){
+  target={x,y};
+  targetKind='custom';
+  toast('ახალი დანიშნულების ადგილი არჩეულია');
+  document.getElementById('mapOverlay').style.display='none';
+ }
+});
+
+function toast(msg){
+ let el=document.getElementById('toast');
+ el.textContent=msg;
+ el.style.display='block';
+ clearTimeout(toast.timer);
+ toast.timer=setTimeout(()=>el.style.display='none',2800);
+}
+
+function dialog(title,text,choices){
+ document.getElementById('dialogTitle').textContent=title;
+ document.getElementById('dialogText').textContent=text;
+ let box=document.getElementById('dialogChoices');
+ box.innerHTML='';
+ choices.forEach(c=>{
+  let b=document.createElement('button');
+  b.textContent=c.label;
+  b.onclick=()=>{
+   if(c.close!==false)
+    document.getElementById('dialogOverlay').style.display='none';
+   c.action();
+  };
+  box.appendChild(b);
+ });
+ document.getElementById('dialogOverlay').style.display='flex';
+}
+
+function speak(npc,callback){
+ let index=0;
+ function next(){
+  if(index>=npc.lines.length){
+   document.getElementById('dialogOverlay').style.display='none';
+   if(callback)callback();
+   return;
+  }
+  let line=npc.lines[index++];
+  dialog('🗣️ '+npc.name+' — '+npc.role,line,[
+   {label:index<npc.lines.length?'შემდეგი ▶':'დასრულება ✓',action:()=>{
+    if(index<npc.lines.length)next();
+    else{
+     document.getElementById('dialogOverlay').style.display='none';
+     if(callback)callback();
+    }
+   }}
+  ]);
+ }
+ next();
+}
+
+function completeMainMission(){
+ if(chapterFinished)return;
+
+ if(missionIndex===9){
+  chapterFinished=true;
+  player.money+=100;
+  dialog('🏆 თავი I დასრულდა!',
+  'გილოცავ! შენ დაათვალიერე უბანი, გაიცანი მისი მცხოვრებლები და დაეხმარე მეგობრებს.\n\nშენი პირველი დღე დასრულებულია.\n\nმიღებული ჯილდო: 100 ₾\n\nშესრულებული მთავარი მისიები: 10/10\n\nახლა შეგიძლია თავისუფლად იმოძრაო ქალაქში და დაასრულო გვერდითი ქვესტები.',
+  [{label:'თავისუფალი რეჟიმი',action:()=>{
+   toast('ქალაქი შენს განკარგულებაშია!');
+   document.getElementById('missionText').textContent='თავი I დასრულებულია — თავისუფალი რეჟიმი';
+  }}]);
+  return;
+ }
+
+ player.money+=25;
+ toast('მთავარი მისია შესრულებულია! +25 ₾');
+ missionIndex++;
+ updateMission();
+}
+
+function interact(){
+ if(Math.hypot(player.x-home.x,player.y-home.y)<70){
+  dialog('🏠 შენი სახლი',
+  'სახლში დაბრუნდი. ეს შენი უსაფრთხო ადგილია.\n\nშეგიძლია დაისვენო ან შეამოწმო შენი პროგრესი.',
+  [
+   {label:'❤️ დასვენება',action:()=>{
+    player.health=100;
+    toast('ჯანმრთელობა აღდგა!');
+   }},
+   {label:'📓 პროგრესი',action:()=>{
+    dialog('📓 შენი ჩანაწერები',
+    'მთავარი მისიები: '+missionIndex+'/10\nგვერდითი ქვესტები: '+sideQuests.filter(q=>q.done).length+'/7\nფული: '+player.money+' ₾\nთამაშის დრო: '+Math.floor(playSeconds/60)+' წუთი',
+    [{label:'დახურვა',action:()=>{}}]);
+   }},
+   {label:'გასვლა',action:()=>{}}
+  ]);
+  return;
+ }
+
+ let nearest=null,dist=Infinity;
+ for(let n of npcList){
+  let d=Math.hypot(player.x-n.x,player.y-n.y);
+  if(d<dist){dist=d;nearest=n}
+ }
+
+ if(nearest&&dist<75){
+  handleNPC(nearest);
+  return;
+ }
+
+ if(activeQuest==='poster'&&Math.hypot(player.x-target.x,player.y-target.y)<65){
+  posterIndex++;
+  toast('აფიშა გაკრულია: '+posterIndex+'/3');
+  if(posterIndex>=3){
+   finishSideQuest('poster');
+   posterIndex=0;
+  }else{
+   target=posterPoints[posterIndex];
+  }
+  return;
+ }
+
+ if(Math.hypot(player.x-target.x,player.y-target.y)<65&&targetKind==='main'){
+  completeMainMission();
+  return;
+ }
+
+ toast('აქ არაფერია გასაკეთებელი. მოძებნე ახლოს მყოფი ადამიანი.');
+}
+
+function handleNPC(n){
+ // გვერდითი დავალებების ჩაბარება
+ if(activeQuest){
+  let q=sideQuests.find(x=>x.id===activeQuest);
+  if(q&&q.npc===n.id){
+   if(q.id==='coffee'&&!inventory.coffee){
+    toast('ჯერ ყავა უნდა იყიდო კაფეში.');
+    return;
+   }
+   if(q.id==='letter'&&!inventory.letter){
+    toast('ჯერ წერილი უნდა აიღო ფოსტაში.');
+    return;
+   }
+   if(q.id==='medicine'&&!inventory.medicine){
+    toast('ჯერ წამალი უნდა აიღო აფთიაქში.');
+    return;
+   }
+   if(q.id==='tools'&&!inventory.tools){
+    toast('ჯერ ხელსაწყოები უნდა იპოვო.');
+    return;
+   }
+   if(q.id==='photo'&&!inventory.photo){
+    toast('ჯერ ფოტო უნდა იპოვო.');
+    return;
+   }
+   if(q.id==='keys'&&!inventory.keys){
+    toast('ჯერ გასაღები უნდა იპოვო.');
+    return;
+   }
+   if(q.id==='poster'&&posterIndex<3){
+    toast('ჯერ სამივე აფიშა გააკარი.');
+    return;
+   }
+   finishSideQuest(q.id);
+   return;
+  }
+ }
+
+ // ნივთების აღება
+ if(n.id==='cafe'&&activeQuest==='coffee'){
+  dialog('☕ კაფე','ერთი ყავა 5 ლარი ღირს. იყიდი?',
+  [
+   {label:'ყიდვა — 5 ₾',action:()=>{
+    if(player.money>=5){
+     player.money-=5;
+     inventory.coffee=true;
+     toast('ყავა აიღე. ნიკასთან მიიტანე.');
+     let nn=getNPC('nika');
+     target={x:nn.x,y:nn.y};
+    }else toast('საკმარისი თანხა არ გაქვს.');
+   }},
+   {label:'არა, მადლობა',action:()=>{}}
+  ]);
+  return;
+ }
+
+ if(n.id==='post'&&activeQuest==='letter'){
+  inventory.letter=true;
+  toast('კონვერტი აიღე. მარიამთან მიიტანე.');
+  target={x:getNPC('mariam').x,y:getNPC('mariam').y};
+  return;
+ }
+
+ if(n.id==='pharmacy'&&activeQuest==='medicine'){
+  inventory.medicine=true;
+  toast('წამალი აიღე. გიორგისთან მიიტანე.');
+  target={x:getNPC('giorgi').x,y:getNPC('giorgi').y};
+  return;
+ }
+
+ if(n.id==='workshop'&&activeQuest==='tools'){
+  inventory.tools=true;
+  toast('ხელსაწყოების ყუთი აიღე.');
+  return;
+ }
+
+ if(n.id==='dato'&&activeQuest==='photo'){
+  inventory.photo=true;
+  toast('ფოტო იპოვე. დათოსთან მიიტანე.');
+  return;
+ }
+
+ if(n.id==='guard'&&activeQuest==='keys'){
+  inventory.keys=true;
+  toast('გასაღები იპოვე.');
+  return;
+ }
+
+ // მთავარი მისია
+ let m=missions[missionIndex];
+ if(m&&m.npc===n.id){
+  if(n.id==='home'){
+   completeMainMission();
+   return;
+  }
+
+  speak(n,()=>{
+   if(n.id==='mariam'&&inventory.letter){
+    inventory.letter=false;
+    toast('წერილი მარიამს დაუბრუნე.');
+   }
+   if(n.id==='giorgi'&&inventory.medicine){
+    inventory.medicine=false;
+    toast('გიორგის წამალი მიაწოდე.');
+   }
+   if(n.id==='group')toast('მეზობლებმა მადლობა გადაგიხადეს.');
+   completeMainMission();
+  });
+  return;
+ }
+
+ speak(n);
+}
+
+function finishSideQuest(id){
+ let q=sideQuests.find(x=>x.id===id);
+ if(!q||q.done)return;
+ q.done=true;
+ player.money+=q.reward;
+ activeQuest=null;
+ toast('გვერდითი ქვესტი შესრულებულია! +'+q.reward+' ₾');
+ updateMission();
+}
+
+function startSideQuest(id){
+ let q=sideQuests.find(x=>x.id===id);
+ if(!q||q.done){
+  toast('ეს ქვესტი უკვე შესრულებულია.');
+  return;
+ }
+ activeQuest=id;
+ posterIndex=0;
+
+ if(id==='poster'){
+  target=posterPoints[0];
+  targetKind='side';
+ }else{
+  let n=getNPC(q.npc);
+  target={x:n.x,y:n.y};
+  targetKind='side';
+ }
+ document.getElementById('missionText').textContent='გვერდითი ქვესტი: '+q.title+' — '+q.desc;
+ toast('ახალი ქვესტი დაიწყო: '+q.title);
+}
+
+document.getElementById('equipBtn').onclick=()=>{
+ let choices=sideQuests.map(q=>({
+  label:(q.done?'✓ ':'⭐ ')+q.title+' ('+q.reward+' ₾)',
+  action:()=>startSideQuest(q.id)
+ }));
+ choices.push({label:'დახურვა',action:()=>{}});
+ dialog('📋 გვერდითი ქვესტები',
+ 'შეასრულე დამატებითი დავალებები და მიიღე ფული.\n\nშესრულებული: '+sideQuests.filter(q=>q.done).length+'/7\n\n'+sideQuests.map(q=>(q.done?'✓ ':'○ ')+q.title+' — '+q.desc).join('\n\n'),
+ choices);
+};
+
+function update(dt){
+ clock+=dt;
+ if(chapterStarted&&!chapterFinished)playSeconds+=dt;
+
+ let dx=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ let dy=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+ let mag=Math.hypot(dx,dy);
+
+ if(mag>1){dx/=mag;dy/=mag}
+ if(mag>.05){
+  player.dir=Math.atan2(dy,dx);
+  let speed=running?175:112;
+  movePlayer(dx*speed*dt,dy*speed*dt);
+ }
+
+ for(let c of cars){
+  if(roadIsGreen(c)){
+   if(c.horizontal)c.x+=c.dir*c.speed*dt;
+   else c.y+=c.dir*c.speed*dt;
+  }
+  if(c.x<0)c.x=MAPW;
+  if(c.x>MAPW)c.x=0;
+  if(c.y<0)c.y=MAPH;
+  if(c.y>MAPH)c.y=0;
+ }
+
+ for(let p of people){
+  if(p.horizontal)p.x+=p.dir*p.speed*dt;
+  else p.y+=p.dir*p.speed*dt;
+  if(p.x<0)p.x=MAPW;
+  if(p.x>MAPW)p.x=0;
+  if(p.y<0)p.y=MAPH;
+  if(p.y>MAPH)p.y=0;
+ }
+
+ camera.x=clamp(player.x-W/2,0,MAPW-W);
+ camera.y=clamp(player.y-H/2,0,MAPH-H);
+
+ document.getElementById('health').textContent=player.health;
+ document.getElementById('wanted').textContent=player.wanted;
+ document.getElementById('money').textContent=player.money;
+
+ document.getElementById('chapterClock').textContent=
+ 'მისიები: '+missionIndex+'/10 · ქვესტები: '+sideQuests.filter(q=>q.done).length+'/7 · '+Math.floor(playSeconds/60)+' წთ';
+}
+
+function loop(now){
+ let dt=Math.min(.04,(now-(loop.last||now))/1000);
+ loop.last=now;
+ if(document.getElementById('dialogOverlay').style.display!=='flex')update(dt);
+ drawWorld();
+ drawMini();
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// კლავიატურა
+addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase();
+
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)){
+  e.preventDefault();
+ }
+
+ keys[key]=true;
+
+ if(key==='e'&&!e.repeat)interact();
+
+ if(key==='shift')running=true;
+
+ if(e.code==='Space'&&!e.repeat)toggleKnife();
+});
+
+addEventListener('keyup',e=>{
+ const key=e.key.toLowerCase();
+
+ keys[key]=false;
+
+ if(key==='shift')running=false;
+});
+
+function toggleKnife(){
+ knife=!knife;
+ document.getElementById('knifeBtn').textContent=knife?'დაკეცვა':'🔪 დანა';
+ toast(knife?'დანა გაიშალა':'დანა დაიკეცა');
+}
+document.getElementById('knifeBtn').onclick=toggleKnife;
+document.getElementById('actionBtn').onclick=interact;
+
+document.getElementById('runBtn').onpointerdown=()=>running=true;
+document.getElementById('runBtn').onpointerup=()=>running=false;
+document.getElementById('runBtn').onpointerleave=()=>running=false;
+
+const stick=document.getElementById('stick');
+const nub=document.getElementById('nub');
+let active=false;
+
+function moveJoy(e){
+ let r=stick.getBoundingClientRect();
+ let x=e.clientX-r.left-r.width/2;
+ let y=e.clientY-r.top-r.height/2;
+ let d=Math.hypot(x,y),max=34;
+ if(d>max){x=x/d*max;y=y/d*max}
+ joy={x:x/max,y:y/max};
+ nub.style.transform=`translate(${x}px,${y}px)`;
+}
+
+stick.onpointerdown=e=>{
+ active=true;
+ stick.setPointerCapture(e.pointerId);
+ moveJoy(e);
+};
+stick.onpointermove=e=>{
+ if(active)moveJoy(e);
+};
+function resetJoy(){
+ active=false;
+ joy={x:0,y:0};
+ nub.style.transform='translate(0,0)';
+}
+stick.onpointerup=resetJoy;
+stick.onpointercancel=resetJoy;
+
+// პირველი თავის დასაწყისი
+setTimeout(()=>{
+ dialog('თბილისი — თავი I: უცნობი დილა',
+ 'შენ დიდი ხნის შემდეგ ბრუნდები შენს უბანში.\n\nდილაა. ქუჩები ნელ-ნელა ივსება ხალხით. ზოგი სამსახურში მიდის, ზოგი მაღაზიას აღებს, ზოგი კი უბრალოდ თავის ყოველდღიურ ცხოვრებას აგრძელებს.\n\nმაგრამ შენთვის ეს ჩვეულებრივი დღე არ იქნება.\n\nწინ გელოდება 10 მთავარი მისია, 7 გვერდითი ქვესტი, ბევრი პერსონაჟი და მათი ისტორიები.\n\nმოძრაობა: WASD / ისრები\nმოქმედება: E\nსირბილი: Shift\nრუკა: მარჯვენა ზედა კუთხე',
+ [
+  {label:'▶ თამაშის დაწყება',action:()=>{
+   chapterStarted=true;
+   updateMission();
+   toast('თავი I დაიწყო. იპოვე ნიკა.');
+  }}
+ ]);
+},500);
+
+</script>
+</body>
+</html>
